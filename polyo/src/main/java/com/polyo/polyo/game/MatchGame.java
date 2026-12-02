@@ -67,7 +67,9 @@ final class MatchGame {
 
         PlayerBoard.Outcome outcome = player.board.place(piece, row, col);
         lastMove = new LastMove(userId, outcome.scoreGain(), outcome.cleared(), outcome.clearingCells());
-        player.turnLimitMs = Math.max(MIN_TURN_MS, player.turnLimitMs - turnDecayMs(player.board.score()));
+        // My score shortens the rival's time per move, not mine.
+        Player rival = players.get((turnIndex + 1) % players.size());
+        rival.turnLimitMs = Math.max(MIN_TURN_MS, rival.turnLimitMs - turnDecayMs(player.board.score()));
 
         tray.set(slot, null);
         if (remainingPieces().isEmpty()) {
