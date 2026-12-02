@@ -77,6 +77,21 @@ public class MatchRoomService {
         }
     }
 
+    /**
+     * Deletes a room that neither the host nor the guest is connected to any more (see GameHub). A room
+     * whose game is running is kept. Returns whether the room was deleted.
+     */
+    @Transactional
+    public boolean deleteAbandoned(long roomId) {
+        MatchRoom room = repository.findByIdForUpdate(roomId).orElse(null);
+        if (room == null || room.status() == MatchRoomStatus.PLAYING) {
+            return false;
+        }
+        repository.delete(room);
+        events.publishEvent(new MatchRoomEvents.Closed(roomId));
+        return true;
+    }
+
     /** Who is in a room and who hosts it, as the waiting room needs it. */
     public record Lobby(String hostUserId, List<MatchRoom.Member> members) {
     }

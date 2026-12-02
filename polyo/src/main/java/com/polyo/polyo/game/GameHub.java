@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
@@ -53,13 +54,22 @@ public class GameHub {
     private final ThemeAccountService themes;
     private final JsonMapper json;
     private final Map<Long, RoomChannel> channels = new ConcurrentHashMap<>();
+    /**
+     * Rooms nobody is connected to, each with the token of the pending check that deletes it. A connect
+     * or a newer check replaces the token, so a stale check does nothing.
+     */
+    private final Map<Long, Object> abandonChecks = new ConcurrentHashMap<>();
     private final ScheduledExecutorService timers = Executors.newSingleThreadScheduledExecutor();
+    /** How long a room may have nobody connected before it is deleted; covers refreshes and reconnects. */
+    private final long abandonGraceMs;
 
-    public GameHub(MatchRoomService rooms, TrophyService trophies, ThemeAccountService themes, JsonMapper json) {
+    public GameHub(MatchRoomService rooms, TrophyService trophies, ThemeAccountService themes, JsonMapper json,
+            @Value("${app.game.abandon-grace-ms:30000}") long abandonGraceMs) {
         this.rooms = rooms;
         this.trophies = trophies;
         this.themes = themes;
         this.json = json;
+        this.abandonGraceMs = abandonGraceMs;
     }
 
     private static final class RoomChannel {
@@ -118,6 +128,8 @@ public class GameHub {
             }
             channel.hostUserId = lobby.hostUserId();
             channel.members = lobby.members();
+            // Someone is back, so the room is no longer abandoned.
+            abandonChecks.remove(roomId);
             WebSocketSession previous = channel.sessions.put(user.id(), session);
             if (previous != null) {
                 closeQuietly(previous);
@@ -141,7 +153,9 @@ public class GameHub {
             channel.sessions.remove(userId);
             // A dropped guest must ready again, so the host never starts against an empty seat.
             channel.ready.remove(userId);
-            if (!removeIfIdle(roomId, channel)) {
+            if (removeIfIdle(roomId, channel)) {
+                scheduleAbandonCheck(roomId);
+            } else {
                 broadcastCurrent(channel);
             }
         }
@@ -150,6 +164,7 @@ public class GameHub {
     /** Runs after the deleting transaction commits, so a reconnect cannot find the room again. */
     @TransactionalEventListener
     public void onRoomClosed(MatchRoomEvents.Closed event) {
+        abandonChecks.remove(event.roomId());
         RoomChannel channel = channels.remove(event.roomId());
         if (channel == null) {
             return;
@@ -176,7 +191,9 @@ public class GameHub {
                 sendAndClose(session, json.writeValueAsString(new ClosedMessage("ROOM_CLOSED", "LEFT_ROOM")));
             }
             // The host hears about it even if the guest never connected.
-            if (!removeIfIdle(event.roomId(), channel)) {
+            if (removeIfIdle(event.roomId(), channel)) {
+                scheduleAbandonCheck(event.roomId());
+            } else {
                 broadcastCurrent(channel);
             }
         }
@@ -189,6 +206,31 @@ public class GameHub {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Deletes the room if nobody connects to it within the grace period. Called when the last player left
+     * the channel outside a game, not when a connect fails, so a stranger cannot get a room deleted.
+     */
+    private void scheduleAbandonCheck(long roomId) {
+        Object token = new Object();
+        abandonChecks.put(roomId, token);
+        timers.schedule(() -> closeIfAbandoned(roomId, token), abandonGraceMs, TimeUnit.MILLISECONDS);
+    }
+
+    private void closeIfAbandoned(long roomId, Object token) {
+        // A connect or a newer check replaced the token, or a player is connected again.
+        if (!abandonChecks.remove(roomId, token) || channels.containsKey(roomId)) {
+            return;
+        }
+        try {
+            // A connect that slips in before this commits is closed by onRoomClosed.
+            if (rooms.deleteAbandoned(roomId)) {
+                log.info("Deleted room {}: nobody was connected for {}ms", roomId, abandonGraceMs);
+            }
+        } catch (RuntimeException exception) {
+            log.error("Failed to delete abandoned room {}", roomId, exception);
+        }
     }
 
     /** A guest marks themselves ready (or not) before the game. */
@@ -386,7 +428,10 @@ public class GameHub {
             channel.game = null;
             channel.themeIds = Map.of();
             channel.trophyReward = null;
-            if (!removeIfIdle(roomId, channel)) {
+            // Both players left during the game: the room goes once the result is in.
+            if (removeIfIdle(roomId, channel)) {
+                scheduleAbandonCheck(roomId);
+            } else {
                 broadcastCurrent(channel);
             }
         }

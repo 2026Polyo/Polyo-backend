@@ -40,9 +40,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.game.auth-timeout-ms=1000")
+        properties = {"app.game.auth-timeout-ms=1000", "app.game.abandon-grace-ms=" + GameSocketTests.ABANDON_GRACE_MS})
 @Import(TestcontainersConfiguration.class)
 class GameSocketTests {
+    static final long ABANDON_GRACE_MS = 1000;
     private static final AtomicInteger SEQUENCE = new AtomicInteger(1000);
 
     @LocalServerPort int port;
@@ -675,6 +676,97 @@ class GameSocketTests {
 
         assertThat(host.next("WAITING").path("connectedUserIds").size()).isEqualTo(1);
         assertThat(host.closed).isNotDone();
+    }
+
+    @Test
+    void roomIsDeletedOnceNeitherPlayerIsConnected() throws Exception {
+        MatchRoomUser hostUser = newUser();
+        MatchRoomUser guestUser = newUser();
+        long roomId = fullRoom(hostUser, guestUser);
+        Client host = new Client(hostUser, roomId);
+        Client guest = new Client(guestUser, roomId);
+        host.authenticate();
+        guest.authenticate();
+        guest.next("WAITING");
+
+        // One player away is not enough, however long it lasts.
+        host.session.close();
+        assertThat(guest.next("WAITING").path("connectedUserIds").size()).isEqualTo(1);
+        Thread.sleep(ABANDON_GRACE_MS * 2);
+        assertThat(repository.findById(roomId)).isPresent();
+
+        guest.session.close();
+        guest.awaitClose();
+        // Kept through the grace period, so a refresh or reconnect finds it.
+        assertThat(repository.findById(roomId)).isPresent();
+        awaitDeleted(roomId);
+
+        Client back = new Client(hostUser, roomId);
+        back.authenticate();
+        assertThat(back.next("ERROR").path("code").asString()).isEqualTo("ROOM_NOT_FOUND");
+    }
+
+    @Test
+    void reconnectingWithinTheGracePeriodKeepsTheRoom() throws Exception {
+        MatchRoomUser hostUser = newUser();
+        MatchRoomUser guestUser = newUser();
+        long roomId = fullRoom(hostUser, guestUser);
+        Client host = new Client(hostUser, roomId);
+        Client guest = new Client(guestUser, roomId);
+        host.authenticate();
+        guest.authenticate();
+        guest.next("WAITING");
+        host.session.close();
+        guest.next("WAITING");
+        guest.session.close();
+        guest.awaitClose();
+
+        Client hostAgain = new Client(hostUser, roomId);
+        hostAgain.authenticate();
+        hostAgain.next("WAITING");
+        Thread.sleep(ABANDON_GRACE_MS * 2);
+
+        assertThat(repository.findById(roomId)).isPresent();
+        assertThat(hostAgain.closed).isNotDone();
+    }
+
+    @Test
+    void runningGameKeepsTheRoomWithNobodyConnected() throws Exception {
+        MatchRoomUser hostUser = newUser();
+        MatchRoomUser guestUser = newUser();
+        long roomId = fullRoom(hostUser, guestUser);
+        Client host = new Client(hostUser, roomId);
+        Client guest = new Client(guestUser, roomId);
+        host.authenticate();
+        guest.authenticate();
+        guest.next("WAITING");
+        startGame(host, guest);
+
+        host.session.close();
+        guest.next("STATE");
+        guest.session.close();
+        guest.awaitClose();
+        Thread.sleep(ABANDON_GRACE_MS * 2);
+        assertThat(repository.findById(roomId).orElseThrow().status()).isEqualTo(MatchRoomStatus.PLAYING);
+
+        // After the game, leaving works as in the waiting room.
+        Client guestAgain = new Client(guestUser, roomId);
+        guestAgain.authenticate();
+        guestAgain.next("STATE");
+        guestAgain.send(Map.of("type", "FORFEIT"));
+        guestAgain.until("WAITING");
+        guestAgain.session.close();
+        guestAgain.awaitClose();
+        awaitDeleted(roomId);
+    }
+
+    private void awaitDeleted(long roomId) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + ABANDON_GRACE_MS + 5_000;
+        while (repository.findById(roomId).isPresent()) {
+            assertThat(System.currentTimeMillis()).as("waiting for room " + roomId + " to be deleted")
+                    .isLessThan(deadline);
+            Thread.sleep(100);
+        }
     }
 
     @Test
