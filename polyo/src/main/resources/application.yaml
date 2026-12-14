@@ -24,3 +24,6 @@ app:
 springdoc:
   swagger-ui:
     urls-primary-name: all
+
+server:
+  port: 8080
