@@ -20,7 +20,7 @@ public class ThemeCatalogService {
     public ThemeCatalog catalog(int page, int size, String sort) {
         if (page < 1 || size < 1 || size > 100) throw new ApiException(INVALID_REQUEST_PARAM);
         String order = switch (sort) {
-            case "name,asc" -> "name ASC";
+            case "name,asc" -> "name COLLATE \"C\" ASC";
             case "price,asc" -> "price ASC";
             case "price,desc" -> "price DESC";
             default -> throw new ApiException(INVALID_REQUEST_PARAM);

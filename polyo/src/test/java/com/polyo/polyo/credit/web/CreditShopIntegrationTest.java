@@ -79,6 +79,18 @@ class CreditShopIntegrationTest {
     }
 
     @Test
+    void shopSortsKoreanNamesBeforePagination() throws Exception {
+        mvc.perform(get(SHOP + "/themes").param("sort", "name,asc").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].themeId").value("theme_cat"))
+                .andExpect(jsonPath("$.data.items[1].themeId").value("theme_neon"));
+        mvc.perform(get(SHOP + "/themes").param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].themeId").value("theme_minecraft"))
+                .andExpect(jsonPath("$.data.items[1].themeId").value("theme_jelly"));
+    }
+
+    @Test
     void shopRejectsUnownedThemesAndDeductsOnlyOnceForConcurrentPurchases() throws Exception {
         User player = createUser(750);
         String token = auth(player);
