@@ -86,6 +86,8 @@ cd polyo
 - 종료: 결과(`status`가 `FINISHED`인 `STATE`)를 보낸 뒤에도 방과 연결을 유지합니다. 방은 `FULL`로 돌아가고, 이어서 아무도 준비하지 않은 `WAITING`을 보냅니다. 참가자가 다시 준비하고 방장이 시작하면 같은 방에서 새 게임을 하며, 나가기·삭제도 게임 전과 같습니다. 끝난 뒤 다시 접속하면 결과 대신 `WAITING`을 받습니다. 대전 기록은 아직 저장하지 않습니다.
 - 트로피: 이긴 사람은 사유(`NO_MOVES`·`TIMEOUT`·`FORFEIT`)와 관계없이 게임마다 트로피 30개를 받고, 진 사람의 트로피는 줄지 않습니다. 끝난 `STATE`의 `trophyReward`(`userId`, `gained`, `trophy`: 받은 뒤 총 트로피)로 알려 주며, 진행 중이거나 저장하지 못한 경우(가입 기록이 없는 사용자 등)에는 `null`입니다. 저장에 실패해도 결과는 그대로 보냅니다. 트로피는 프로필의 `trophyCount`와 `trophy` 랭킹에 바로 반영됩니다.
 
+랭킹 조회 `GET /api/v1/rankings?type=normal&page=0&size=10`은 0부터 시작하는 페이지를 반환합니다. `type`은 `normal`, `hard`, `trophy`이며 `size`는 1~100이고 기본값은 10입니다. 응답의 `rankings`에는 해당 페이지의 전체 순위가 담기고, `page`, `size`, `totalElements`, `totalPages`와 인증된 사용자의 `myRanking`이 함께 반환됩니다. 해당 종류의 순위 기록이 없으면 `myRanking`은 `null`입니다. 동점은 사용자 ID 오름차순으로 정렬합니다. 기존 경로 `/api/v1/ranking` 및 `/api/v1/rankings/{type}`에도 동일한 페이지 매개변수를 사용할 수 있습니다.
+
 게임 상태는 서버 메모리에만 있습니다. 서버가 재시작되면 진행 중이던 게임은 사라지고, 두 참가자가 다시 접속해 준비하고 방장이 시작하면 새 게임이 시작됩니다.
 
 ## 인증 연동 경계
