@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.polyo.polyo.auth.AuthController;
 import com.polyo.polyo.auth.AuthService;
 import com.polyo.polyo.auth.JwtTokenProvider;
+import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,7 @@ class SwaggerAccessTest {
   @Import({OpenApiConfig.class, SecurityConfig.class, JwtTokenProvider.class, AuthController.class})
   static class WebTestApplication {}
 
+  @MockitoBean UserRepository userRepository;
   @MockitoBean AuthService authService;
 
   @Autowired MockMvc mvc;

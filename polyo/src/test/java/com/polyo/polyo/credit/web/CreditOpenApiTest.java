@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.polyo.polyo.auth.JwtTokenProvider;
+import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.common.GlobalExceptionHandler;
 import com.polyo.polyo.common.api.ApiExceptionHandler;
 import com.polyo.polyo.score.ScoreController;
@@ -45,6 +46,7 @@ class CreditOpenApiTest {
   })
   static class WebTestApplication {}
 
+  @MockitoBean UserRepository userRepository;
   @MockitoBean ScoreService scoreService;
 
   @Test
