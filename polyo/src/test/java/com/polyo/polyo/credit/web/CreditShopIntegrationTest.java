@@ -67,11 +67,19 @@ class CreditShopIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.score").value(50))
                     .andExpect(jsonPath("$.data.moveNumber").value(1));
         }
+        // 끝나지 않은 게임의 점수는 랭킹 최고점에 반영되지 않는다.
+        mvc.perform(get("/api/v1/scores/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.hardBestScore").value(0));
         jdbc.sql("""
                 UPDATE hard_mode_games SET state = jsonb_set(state::jsonb, '{deadline}', '0')::text WHERE game_id = :game
                 """).param("game", game).update();
         mvc.perform(put(CREDIT + "/hard-games/{game}/completion", game).header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.finished").value(true));
+        // 종료를 다시 확인해도 같은 점수가 한 번만 최고점으로 남는다.
+        mvc.perform(put(CREDIT + "/hard-games/{game}/completion", game).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/scores/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.hardBestScore").value(50));
         claim(token, reward).andExpect(status().isCreated()).andExpect(jsonPath("$.data.earnedCoin").value(1));
         claim(token, reward).andExpect(status().isOk()).andExpect(jsonPath("$.data.coinAfterReward").value(1));
         mvc.perform(get(CREDIT + "/balances/me").header(HttpHeaders.AUTHORIZATION, token))
