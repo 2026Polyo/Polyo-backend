@@ -73,6 +73,20 @@ final class PieceCatalog {
     private PieceCatalog() {
     }
 
+    static boolean isShape(String id) {
+        return SHAPES.containsKey(id);
+    }
+
+    static boolean isDefaultBlock(String id) {
+        return DEFAULT_DECK.contains(id);
+    }
+
+    /** 특수블록 id는 "{특수 종류}-{기본 블록 id}" 형식이다. 예: ghost-tetromino-t-down */
+    static boolean isSpecialBlock(String id) {
+        int dash = id.indexOf('-');
+        return dash > 0 && SPECIALS.contains(id.substring(0, dash)) && isShape(id.substring(dash + 1));
+    }
+
     private static void shape(String id, String digits) {
         int[][] cells = new int[digits.length() / 2][];
         for (int i = 0; i < cells.length; i++) {

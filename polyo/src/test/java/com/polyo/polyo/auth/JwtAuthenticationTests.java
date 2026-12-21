@@ -104,12 +104,12 @@ class JwtAuthenticationTests {
         mvc.perform(post("/api/v1/scores").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("gameMode", "hard", "score", 4321))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.bestScore").value(4321));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("SERVER_RECORDED_GAME_MODE"));
         mvc.perform(get("/api/v1/scores/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.normalBestScore").value(1234))
-                .andExpect(jsonPath("$.data.hardBestScore").value(4321));
+                .andExpect(jsonPath("$.data.hardBestScore").value(0));
         mvc.perform(get("/api/v1/scores/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + otherToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.normalBestScore").value(0))
