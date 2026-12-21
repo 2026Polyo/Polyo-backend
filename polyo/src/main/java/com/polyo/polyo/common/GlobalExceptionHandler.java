@@ -2,6 +2,7 @@ package com.polyo.polyo.common;
 
 import com.polyo.polyo.common.api.ApiResponse;
 import com.polyo.polyo.common.error.ApiException;
+import com.polyo.polyo.score.ScoreException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +37,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleApiException(ApiException exception) {
         return ResponseEntity.status(exception.errorCode().status())
                 .body(ApiResponse.failure(exception.errorCode()));
+    }
+
+    // 점수 API(ScoreController)의 실패. AuthExceptionHandler는 AuthController에만 적용되므로 여기서 받는다.
+    @ExceptionHandler(ScoreException.class)
+    public ResponseEntity<ApiResponse<Void>> handleScoreException(ScoreException exception) {
+        return ResponseEntity.status(exception.status())
+                .body(ApiResponse.failure(exception.code(), exception.getMessage(), exception.status()));
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})

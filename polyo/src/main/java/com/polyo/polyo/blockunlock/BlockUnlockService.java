@@ -29,6 +29,14 @@ public class BlockUnlockService {
                 merge(userId, Kind.SPECIAL, request.special()));
     }
 
+    /** 계정에 저장된 해금 목록. 게임 시작 정보를 검증할 때 쓴다. */
+    @Transactional(readOnly = true)
+    public BlockUnlocksResponse findUnlocks(long userId) {
+        return new BlockUnlocksResponse(
+                repository.findBlockIds(userId, Kind.BASE),
+                repository.findBlockIds(userId, Kind.SPECIAL));
+    }
+
     private List<String> merge(long userId, Kind kind, List<String> sent) {
         List<String> stored = repository.findBlockIds(userId, kind);
         Set<String> added = new LinkedHashSet<>(sent);

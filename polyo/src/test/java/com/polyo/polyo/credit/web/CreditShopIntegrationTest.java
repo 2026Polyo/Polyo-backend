@@ -57,6 +57,12 @@ class CreditShopIntegrationTest {
         mvc.perform(post("/api/v1/scores").header(HttpHeaders.AUTHORIZATION, token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"gameMode\":\"hard\",\"score\":5,\"completionId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(SHOP + "/accounts/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.data.christmasGiftReady").value(false));
+        mvc.perform(post("/api/v1/scores").header(HttpHeaders.AUTHORIZATION, token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"gameMode\":\"normal\",\"score\":5,\"completionId\":\"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isOk());
         mvc.perform(get(SHOP + "/accounts/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(jsonPath("$.data.christmasGiftReady").value(true));
