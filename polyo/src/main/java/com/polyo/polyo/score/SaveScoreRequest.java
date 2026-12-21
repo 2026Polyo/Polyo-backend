@@ -7,6 +7,7 @@ public record SaveScoreRequest(
         @NotBlank(message = "게임 모드는 필수입니다.")
         String gameMode,
         @Min(value = 0, message = "점수는 0 이상이어야 합니다.")
-        int score
+        int score,
+        java.util.UUID completionId
 ) {
 }

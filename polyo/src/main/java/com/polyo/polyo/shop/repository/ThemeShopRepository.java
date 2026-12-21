@@ -15,11 +15,11 @@ public class ThemeShopRepository {
     }
 
     public int countThemes() {
-        return jdbc.sql("SELECT COUNT(*) FROM shop_themes").query(Integer.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM shop_themes WHERE theme_id <> 'theme_christmas'").query(Integer.class).single();
     }
 
     public List<Theme> findThemes(String order, int page, int size) {
-        return jdbc.sql("SELECT theme_id, name, price FROM shop_themes ORDER BY " + order
+        return jdbc.sql("SELECT theme_id, name, price FROM shop_themes WHERE theme_id <> 'theme_christmas' ORDER BY " + order
                         + ", theme_id ASC LIMIT :size OFFSET :offset")
                 .param("size", size).param("offset", (long) (page - 1) * size)
                 .query((rs, index) -> new Theme(rs.getString("theme_id"), rs.getString("name"), rs.getInt("price")))
@@ -27,7 +27,7 @@ public class ThemeShopRepository {
     }
 
     public Optional<Integer> findPrice(String themeId) {
-        return jdbc.sql("SELECT price FROM shop_themes WHERE theme_id = :themeId")
+        return jdbc.sql("SELECT price FROM shop_themes WHERE theme_id <> 'theme_christmas' AND theme_id = :themeId")
                 .param("themeId", themeId).query(Integer.class).optional();
     }
 

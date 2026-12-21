@@ -1,5 +1,6 @@
 package com.polyo.polyo.score;
 
+import com.polyo.polyo.shop.service.ChristmasGiftService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -7,7 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScoreService {
     private final UserGameScoreRepository scoreRepository;
 
-    public ScoreService(UserGameScoreRepository scoreRepository) {
+    private final ChristmasGiftService gifts;
+
+    public ScoreService(UserGameScoreRepository scoreRepository, ChristmasGiftService gifts) {
+        this.gifts = gifts;
         this.scoreRepository = scoreRepository;
     }
 
@@ -24,6 +28,7 @@ public class ScoreService {
             throw new ScoreException("SERVER_RECORDED_GAME_MODE", "하드모드 점수는 서버가 기록합니다.", 400);
         }
 
+        if (request.completionId() != null) gifts.recordCompletion(userId, request.completionId());
         UserGameScore score = scoreRepository.findByUserId(userId)
                 .orElseGet(() -> new UserGameScore(userId));
         score.updateIfHigher(mode, request.score());
