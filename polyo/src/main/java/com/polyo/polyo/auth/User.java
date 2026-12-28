@@ -7,11 +7,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import org.hibernate.annotations.DynamicUpdate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Entity
+@DynamicUpdate
 @Getter
 @Table(name = "users")
 public class User {
@@ -63,12 +65,14 @@ public class User {
     }
 
     public void updateProfile(String nickname, String avatarBlockId, String avatarBlockColor,
-                              String avatarBackgroundColor, List<String> baseBlocks,
-                              List<String> specialBlocks) {
+                              String avatarBackgroundColor) {
         this.nickname = nickname;
         this.avatarBlockId = avatarBlockId;
         this.avatarBlockColor = avatarBlockColor;
         this.avatarBackgroundColor = avatarBackgroundColor;
+    }
+
+    public void equipDeck(List<String> baseBlocks, List<String> specialBlocks) {
         this.equippedBaseBlocks = join(baseBlocks);
         this.equippedSpecialBlocks = join(specialBlocks);
     }
