@@ -1,6 +1,10 @@
 package com.polyo.polyo.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -101,6 +105,64 @@ class NormalGameIntegrationTest {
         mvc.perform(post(GAMES).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("deck", DECK))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deckBelongsToOneAccountAndSurvivesProfileEditsAndLateImports() throws Exception {
+        User player = createUser();
+        String token = auth(player);
+        unlock(player, "SPECIAL", "ghost-square-2x2");
+        unlock(player, "BASE", "monomino-single");
+        var custom = new ArrayList<>(DECK);
+        custom.set(0, "monomino-single");
+        saveDeck(token, custom, List.of("ghost-square-2x2"), true).andExpect(status().isOk());
+        saveDeck(token, DECK, List.of(), true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deck[0]").value("monomino-single"));
+
+        mvc.perform(patch("/api/v1/profile").header(HttpHeaders.AUTHORIZATION, token)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "nickname", player.getNickname(), "avatarBlockId", "square-2x2",
+                        "avatarBlockColor", "red", "avatarBackgroundColor", "#ffffff",
+                        "equippedBaseBlocks", DECK, "equippedSpecialBlocks", List.of()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.equippedBaseBlocks", contains(custom.toArray(String[]::new))))
+                .andExpect(jsonPath("$.data.equippedSpecialBlocks[0]").value("ghost-square-2x2"));
+        mvc.perform(get("/api/v1/deck").header(HttpHeaders.AUTHORIZATION, auth(player)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.deck", contains(custom.toArray(String[]::new))))
+                .andExpect(jsonPath("$.data.specials[0]").value("ghost-square-2x2"));
+        mvc.perform(get("/api/v1/deck").header(HttpHeaders.AUTHORIZATION, auth(createUser())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.deck").isEmpty())
+                .andExpect(jsonPath("$.data.specials").isEmpty());
+        saveDeck(token, DECK, List.of(), false).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/deck").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.data.deck", contains(DECK.toArray(String[]::new))))
+                .andExpect(jsonPath("$.data.specials").isEmpty());
+        assertThat(gamesOf(player)).isZero();
+    }
+
+    @Test
+    void deckWritesRequireLoginAndValidOwnedBlocks() throws Exception {
+        mvc.perform(get("/api/v1/deck")).andExpect(status().isUnauthorized());
+        saveDeck("", DECK, List.of(), false).andExpect(status().isUnauthorized());
+        String token = auth(createUser());
+        saveDeck(token, DECK, List.of(), false).andExpect(status().isOk());
+        saveDeck(token, DECK.subList(0, 9), List.of(), false).andExpect(status().isBadRequest());
+        var invalid = new ArrayList<>(DECK);
+        invalid.set(0, DECK.get(1));
+        saveDeck(token, invalid, List.of(), false).andExpect(status().isBadRequest());
+        invalid.set(0, "monomino-single");
+        saveDeck(token, invalid, List.of(), false).andExpect(status().isForbidden());
+        saveDeck(token, DECK, List.of("ghost-square-2x2"), false).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/deck").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.data.deck", contains(DECK.toArray(String[]::new))))
+                .andExpect(jsonPath("$.data.specials").isEmpty());
+    }
+
+    private ResultActions saveDeck(String token, List<String> deck, List<String> specials, boolean initial)
+            throws Exception {
+        return mvc.perform(put("/api/v1/deck").param("initializeOnly", String.valueOf(initial))
+                .header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("deck", deck, "specials", specials))));
     }
 
     private ResultActions start(String token, List<String> deck, List<String> specials) throws Exception {

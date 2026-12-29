@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.polyo.polyo.TestcontainersConfiguration;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -79,9 +78,7 @@ class NicknameApiTests {
                         "nickname", nickname,
                         "avatarBlockId", "tetromino-t-down",
                         "avatarBlockColor", "cyan",
-                        "avatarBackgroundColor", "#d9f4ff",
-                        "equippedBaseBlocks", List.of("tetromino-t-down"),
-                        "equippedSpecialBlocks", List.of()))));
+                        "avatarBackgroundColor", "#d9f4ff"))));
     }
 
     private static String suffix() {

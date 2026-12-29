@@ -1,12 +1,7 @@
 package com.polyo.polyo.game;
 
-import static com.polyo.polyo.game.NormalGameErrorCode.NORMAL_GAME_BLOCK_LOCKED;
-import static com.polyo.polyo.game.NormalGameErrorCode.NORMAL_GAME_INVALID_DECK;
-
 import com.polyo.polyo.blockunlock.BlockUnlockService;
-import com.polyo.polyo.common.error.ApiException;
 import java.security.SecureRandom;
-import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,11 +15,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class NormalGames {
-    /** 프론트의 MAX_BASE_DECK. 새 게임은 기본 블록 덱이 꼭 이만큼 있어야 시작된다. */
-    static final int DECK_SIZE = 10;
-    /** 프론트의 MAX_LOADOUT. */
-    static final int MAX_SPECIALS = 2;
-
     public record Started(String gameId, long seed, List<String> deck, List<String> specials,
                           List<String> unlocked) {}
 
@@ -43,14 +33,9 @@ public class NormalGames {
     }
 
     @Transactional
-    public Started start(long userId, List<String> deck, List<String> specials) {
-        validateShape(deck, specials);
+    public Started start(long userId, Deck deck) {
         var owned = unlocks.findUnlocks(userId);
-        var ownedBase = new HashSet<>(owned.base());
-        var ownedSpecial = new HashSet<>(owned.special());
-        boolean locked = deck.stream().anyMatch(id -> !PieceCatalog.isDefaultBlock(id) && !ownedBase.contains(id))
-                || specials.stream().anyMatch(id -> !ownedSpecial.contains(id));
-        if (locked) throw new ApiException(NORMAL_GAME_BLOCK_LOCKED);
+        deck.validate(owned);
 
         // 특수블록 보상 후보를 정하는 값이므로 실제 블록 중 기본 덱이 아닌 것만 남긴다.
         List<String> unlocked = owned.base().stream()
@@ -58,7 +43,7 @@ public class NormalGames {
                 .toList();
         long seed = Integer.toUnsignedLong(random.nextInt());
         String gameId = UUID.randomUUID().toString();
-        var setup = new StoredSetup(List.copyOf(deck), List.copyOf(specials), unlocked);
+        var setup = new StoredSetup(List.copyOf(deck.deck()), List.copyOf(deck.specials()), unlocked);
         jdbc.sql("""
                 INSERT INTO normal_games (game_id, user_id, seed, setup)
                 VALUES (:gameId, :userId, :seed, :setup)""")
@@ -67,11 +52,4 @@ public class NormalGames {
         return new Started(gameId, seed, setup.deck(), setup.specials(), setup.unlocked());
     }
 
-    private static void validateShape(List<String> deck, List<String> specials) {
-        boolean deckValid = deck.size() == DECK_SIZE && new HashSet<>(deck).size() == deck.size()
-                && deck.stream().allMatch(PieceCatalog::isShape);
-        boolean specialsValid = specials.size() <= MAX_SPECIALS && new HashSet<>(specials).size() == specials.size()
-                && specials.stream().allMatch(PieceCatalog::isSpecialBlock);
-        if (!deckValid || !specialsValid) throw new ApiException(NORMAL_GAME_INVALID_DECK);
-    }
 }

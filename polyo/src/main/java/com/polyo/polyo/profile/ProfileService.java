@@ -5,7 +5,6 @@ import com.polyo.polyo.auth.User;
 import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.score.UserGameScore;
 import com.polyo.polyo.score.UserGameScoreRepository;
-import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,9 +49,7 @@ public class ProfileService {
         }
         try {
             user.updateProfile(nickname, request.avatarBlockId().strip(),
-                    request.avatarBlockColor().strip(), request.avatarBackgroundColor().strip(),
-                    request.equippedBaseBlocks(), request.equippedSpecialBlocks() == null
-                            ? List.of() : request.equippedSpecialBlocks());
+                    request.avatarBlockColor().strip(), request.avatarBackgroundColor().strip());
             UserGameScore scores = scoreRepository.findByUserId(targetUserId).orElse(new UserGameScore(targetUserId));
             return response(user, scores);
         } catch (DataIntegrityViolationException exception) {
