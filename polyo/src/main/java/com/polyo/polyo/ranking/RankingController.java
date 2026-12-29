@@ -1,6 +1,8 @@
 package com.polyo.polyo.ranking;
 
 import com.polyo.polyo.common.api.ApiResponse;
+import com.polyo.polyo.matchroom.dto.MatchRoomUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,14 +21,20 @@ public class RankingController {
     @GetMapping
     public ResponseEntity<ApiResponse<RankingResponse>> getRanking(
             @RequestParam(name = "type", required = false) String type,
-            @RequestParam(name = "mode", required = false) String mode) {
+            @RequestParam(name = "mode", required = false) String mode,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal MatchRoomUser user) {
         String requestedType = type == null ? mode : type;
-        return ResponseEntity.ok(ApiResponse.success(rankingService.getRanking(requestedType)));
+        return ResponseEntity.ok(ApiResponse.success(rankingService.getRanking(requestedType, page, size, user == null ? null : Long.valueOf(user.id()))));
     }
 
     @GetMapping("/{type}")
     public ResponseEntity<ApiResponse<RankingResponse>> getRankingByPath(
-            @org.springframework.web.bind.annotation.PathVariable String type) {
-        return ResponseEntity.ok(ApiResponse.success(rankingService.getRanking(type)));
+            @org.springframework.web.bind.annotation.PathVariable String type,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal MatchRoomUser user) {
+        return ResponseEntity.ok(ApiResponse.success(rankingService.getRanking(type, page, size, user == null ? null : Long.valueOf(user.id()))));
     }
 }

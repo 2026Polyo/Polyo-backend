@@ -136,19 +136,24 @@ class MatchGameTests {
     }
 
     @Test
-    void turnLimitShrinksWithScoreDownToTheMinimum() {
-        MatchGame.Player player = playerOf(turn());
-        assertThat(player.turnLimitMs).isEqualTo(10_000);
+    void myScoreShrinksTheRivalsTurnLimitDownToTheMinimum() {
+        MatchGame.Player scorer = playerOf(turn());
+        MatchGame.Player rival = playerOf(other());
+        assertThat(rival.turnLimitMs).isEqualTo(10_000);
 
-        player.board.addScoreForTest(100);
+        scorer.board.addScoreForTest(100);
         placeNext(0, 0);
-        assertThat(player.turnLimitMs).isEqualTo(9_900);
+        assertThat(rival.turnLimitMs).isEqualTo(9_900);
+        assertThat(scorer.turnLimitMs).isEqualTo(10_000);
 
-        player.board.addScoreForTest(100);
-        player.turnLimitMs = 2_900;
+        // The rival has no score, so their move leaves the scorer's limit alone.
         placeNext(0, 0);
+        assertThat(scorer.turnLimitMs).isEqualTo(10_000);
+
+        scorer.board.addScoreForTest(100);
+        rival.turnLimitMs = 2_900;
         placeNext(0, 1);
-        assertThat(player.turnLimitMs).isEqualTo(2_800);
+        assertThat(rival.turnLimitMs).isEqualTo(2_800);
     }
 
     @Test

@@ -66,8 +66,8 @@ public class AuthService {
     }
 
     private void validateNickname(String nickname) {
-        if (!nickname.matches("^[가-힣A-Za-z0-9]{2,20}$")) {
-            throw new AuthException("INVALID_NICKNAME", "닉네임 형식이 올바르지 않습니다.", 400);
-        }
+        NicknamePolicy.check(nickname).ifPresent(violation -> {
+            throw new AuthException(violation.code(), violation.message(), 400);
+        });
     }
 }

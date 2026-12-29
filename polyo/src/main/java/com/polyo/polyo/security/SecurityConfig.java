@@ -6,6 +6,7 @@ import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.common.api.ApiResponse;
 import com.polyo.polyo.common.error.CommonErrorCode;
 import tools.jackson.databind.json.JsonMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -28,9 +33,11 @@ public class SecurityConfig {
             HttpSecurity http,
             JsonMapper jsonMapper,
             JwtTokenProvider tokenProvider,
-            UserRepository userRepository
+            UserRepository userRepository,
+            @Value("${app.cors.allowed-origins:}") List<String> allowedOrigins
     ) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
+        .cors(cors -> cors.configurationSource(corsConfiguration(allowedOrigins)))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         // The game socket authenticates with its first message, not with an HTTP header.
         .authorizeHttpRequests(auth -> auth
@@ -38,6 +45,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                 // 게임 매치용 웹소켓 핸드셰이크는 허용
                 .requestMatchers("/ws/match/*").permitAll()
+                // API 문서 (Swagger UI / OpenAPI JSON)
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 // 테마 목록 조회는 비로그인 허용
                 .requestMatchers(HttpMethod.GET, "/api/shop/v11/themes").permitAll()
                 // 나머지는 모두 인증 필요 (예: /api/v1/auth/me 등)
@@ -51,6 +60,20 @@ public class SecurityConfig {
                 exceptions.authenticationEntryPoint(unauthenticated(jsonMapper)))
         .build();
 
+    }
+
+    private CorsConfigurationSource corsConfiguration(List<String> allowedOrigins) {
+        // 설정이 없으면 출처를 검사하지 않는다. 로컬 Vite 프록시 요청은 Origin이 달라서, 검사하면 403이 된다.
+        if (allowedOrigins.isEmpty()) {
+            return request -> null;
+        }
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOriginPatterns(allowedOrigins);
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+        return request -> configuration;
     }
 
     @Bean

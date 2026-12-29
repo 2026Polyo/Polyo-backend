@@ -5,7 +5,10 @@ public final class MatchRoomEvents {
     private MatchRoomEvents() {
     }
 
-    /** The room was deleted while no game was running: by the host's delete or the host leaving. */
+    /**
+     * The room was deleted while no game was running: by the host's delete, the host leaving, or nobody
+     * being connected to it for a while.
+     */
     public record Closed(long roomId) {
     }
 

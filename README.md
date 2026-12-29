@@ -78,13 +78,15 @@ cd polyo
 - 감정표현: `EMOTE`를 보내면 방의 모두(보낸 사람 포함)에게 `{"type":"EMOTE","userId":"...","emote":"..."}`로 전달합니다. `emote`는 `smile`, `laugh`, `wow`, `sad`, `angry`, `cool` 중 하나이고, 그 외 값은 `ERROR`(`INVALID_EMOTE`)입니다. 한 사람이 500ms 안에 다시 보낸 감정표현은 오류 없이 버립니다.
 - 블록 미리보기: 게임 중 자기 차례인 사람이 `CURSOR`를 보내면 서버는 판정하지 않고 상대에게만 `{"type":"CURSOR","userId":"...","pieceUid":"...","row":3,"col":5}`로 전달합니다(감정표현과 달리 보낸 사람에게는 돌려보내지 않음). `pieceUid`는 들고 있는 블록의 uid이고 없으면 `null`, `row`/`col`은 `PLACE`와 같은 좌표이며 놓을 곳이 없으면 둘 다 `null`입니다. 자주 오는 장식용 메시지라 다음 경우에는 `ERROR` 없이 버립니다: 게임 전·후, 상대 차례, 형식 오류(타입이 다름, `pieceUid` 64자 초과, `row`/`col` 중 하나만 `null`, -8~7 범위 밖), 한 사람이 50ms 안에 다시 보낸 경우.
 - 규칙: 공용 블록 5개를 번갈아 하나씩 자기 보드에 놓고, 5개를 다 쓰면 새로 5개를 받습니다. 블록마다 15% 확률로 특수 블록(고스트·라인·에코·황금·폭탄·채움·강화)이 나옵니다.
-- 시간: 한 수 제한시간은 10초에서 시작하고 자기 점수에 따라 하드모드처럼 줄어 최소 2.8초가 됩니다.
+- 시간: 한 수 제한시간은 10초에서 시작하고, 상대가 블록을 놓을 때마다 상대의 점수에 따라 내 제한시간이 줄어(100점 이상 0.1초, 200점 이상 0.2초) 최소 2.8초가 됩니다.
 - 패배: 내 차례에 놓을 블록이 없음(`NO_MOVES`), 시간 초과(`TIMEOUT`), 기권(`FORFEIT`).
 - 클라이언트 메시지: `{"type":"READY","ready":true}`, `{"type":"START"}`, `{"type":"EMOTE","emote":"laugh"}`, `{"type":"PLACE","pieceUid":"...","row":0,"col":0}`, `{"type":"CURSOR","pieceUid":"...","row":0,"col":0}`, `{"type":"FORFEIT"}`
 - 서버 메시지: 게임 전과 끝난 뒤 `WAITING`(`connectedUserIds`, `readyUserIds`, `hostUserId`, `members`), 감정표현 `EMOTE`, 상대의 블록 미리보기 `CURSOR`, 시작 후 변경마다 전체 상태 `STATE`, 잘못된 요청에는 `ERROR`(`code`, `message`). 대기 중 방이 삭제되면(방장의 삭제·나가기) 접속한 모두에게, 참가자가 나가면 그 참가자에게 `ROOM_CLOSED`(`reason`: `ROOM_DELETED` 또는 `LEFT_ROOM`)를 보내고 연결을 닫습니다. 남은 사람은 갱신된 `WAITING`을 받습니다. `STATE`의 `turnRemainingMs`는 남은 시간이라 서버와 클라이언트의 시계 차이와 무관합니다. `STATE`의 `players[].themeId`는 그 플레이어가 게임 시작 시 장착한 테마로, 두 화면 모두 그 플레이어의 보드를 이 테마로 그립니다. 장착한 테마가 없거나 읽지 못하면 `theme_classic`이고, 게임 중에 바꾼 테마는 다음 게임부터 반영됩니다.
 - 재접속: 같은 사용자가 다시 접속하면 이전 연결을 닫고 현재 상태를 보냅니다. 끊긴 동안에도 시간은 흐릅니다.
 - 종료: 결과(`status`가 `FINISHED`인 `STATE`)를 보낸 뒤에도 방과 연결을 유지합니다. 방은 `FULL`로 돌아가고, 이어서 아무도 준비하지 않은 `WAITING`을 보냅니다. 참가자가 다시 준비하고 방장이 시작하면 같은 방에서 새 게임을 하며, 나가기·삭제도 게임 전과 같습니다. 끝난 뒤 다시 접속하면 결과 대신 `WAITING`을 받습니다. 대전 기록은 아직 저장하지 않습니다.
 - 트로피: 이긴 사람은 사유(`NO_MOVES`·`TIMEOUT`·`FORFEIT`)와 관계없이 게임마다 트로피 30개를 받고, 진 사람의 트로피는 줄지 않습니다. 끝난 `STATE`의 `trophyReward`(`userId`, `gained`, `trophy`: 받은 뒤 총 트로피)로 알려 주며, 진행 중이거나 저장하지 못한 경우(가입 기록이 없는 사용자 등)에는 `null`입니다. 저장에 실패해도 결과는 그대로 보냅니다. 트로피는 프로필의 `trophyCount`와 `trophy` 랭킹에 바로 반영됩니다.
+
+랭킹 조회 `GET /api/v1/rankings?type=normal&page=0&size=10`은 0부터 시작하는 페이지를 반환합니다. `type`은 `normal`, `hard`, `trophy`이며 `size`는 1~100이고 기본값은 10입니다. 응답의 `rankings`에는 해당 페이지의 전체 순위가 담기고, `page`, `size`, `totalElements`, `totalPages`와 인증된 사용자의 `myRanking`이 함께 반환됩니다. 해당 종류의 점수(`trophy`는 트로피 수)가 0인 사용자는 아직 플레이하지 않은 것으로 보고 순위와 `totalElements`에서 제외하며, 본인이 그런 경우 `myRanking`은 `null`입니다. 동점은 사용자 ID 오름차순으로 정렬합니다. 기존 경로 `/api/v1/ranking` 및 `/api/v1/rankings/{type}`에도 동일한 페이지 매개변수를 사용할 수 있습니다.
 
 게임 상태는 서버 메모리에만 있습니다. 서버가 재시작되면 진행 중이던 게임은 사라지고, 두 참가자가 다시 접속해 준비하고 방장이 시작하면 새 게임이 시작됩니다.
 

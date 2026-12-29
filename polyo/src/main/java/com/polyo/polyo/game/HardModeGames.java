@@ -5,6 +5,7 @@ import static com.polyo.polyo.credit.exception.CreditErrorCode.*;
 import com.polyo.polyo.credit.domain.RecordedGameResult;
 import com.polyo.polyo.credit.exception.CreditException;
 import com.polyo.polyo.credit.port.GameResultSource;
+import com.polyo.polyo.score.ScoreService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -48,10 +49,12 @@ public class HardModeGames implements GameResultSource {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    private final ScoreService scores;
 
-    public HardModeGames(JdbcClient jdbc, JsonMapper json) {
+    public HardModeGames(JdbcClient jdbc, JsonMapper json, ScoreService scores) {
         this.jdbc = jdbc;
         this.json = json;
+        this.scores = scores;
     }
 
     @Transactional
@@ -72,7 +75,7 @@ public class HardModeGames implements GameResultSource {
         var state = lockGame(userId, id);
         long now = System.currentTimeMillis();
         if (state.finished() || state.remaining(now) == 0) {
-            return persist(id, state.withClock(0, null, true));
+            return persist(userId, id, state.withClock(0, null, true));
         }
         if (move.equals(state.lastMove())) return state.snapshot(id, now);
         if (state.pausedRemaining() != null || move.moveNumber() != state.moveNumber()) {
@@ -95,7 +98,7 @@ public class HardModeGames implements GameResultSource {
                 .map(name -> PieceCatalog.plain(name, "cyan")).toList());
         long decay = board.score() >= 200 ? 200 : board.score() >= 100 ? 100 : 0;
         long limit = Math.max(MINIMUM_MS, state.turnLimit() - decay);
-        return persist(id, new State(board.cells(), tray, board.score(), board.combo(), board.clearedThisTray(),
+        return persist(userId, id, new State(board.cells(), tray, board.score(), board.combo(), board.clearedThisTray(),
                 state.moveNumber() + 1, System.currentTimeMillis() + limit, limit, null, finished, move));
     }
 
@@ -104,11 +107,11 @@ public class HardModeGames implements GameResultSource {
         var state = lockGame(userId, id);
         long now = System.currentTimeMillis();
         if (state.finished() || state.remaining(now) == 0) {
-            return persist(id, state.withClock(0, null, true));
+            return persist(userId, id, state.withClock(0, null, true));
         }
         if (paused == (state.pausedRemaining() != null)) return state.snapshot(id, now);
         long remaining = state.remaining(now);
-        return persist(id, paused ? state.withClock(0, remaining, false)
+        return persist(userId, id, paused ? state.withClock(0, remaining, false)
                 : state.withClock(now + remaining, null, false));
     }
 
@@ -118,7 +121,7 @@ public class HardModeGames implements GameResultSource {
         long now = System.currentTimeMillis();
         if (state.finished()) return state.snapshot(id, now);
         if (state.remaining(now) > 0) throw new CreditException(CREDIT_GAME_NOT_FINISHED);
-        return persist(id, state.withClock(0, null, true));
+        return persist(userId, id, state.withClock(0, null, true));
     }
 
     @Override
@@ -140,11 +143,13 @@ public class HardModeGames implements GameResultSource {
         return game.state();
     }
 
-    private Snapshot persist(String id, State state) {
+    private Snapshot persist(long userId, String id, State state) {
         jdbc.sql("""
                 UPDATE hard_mode_games SET state = :state, score = :score, finished = :finished WHERE game_id = :id
                 """).param("state", json.writeValueAsString(state)).param("score", state.score())
                 .param("finished", state.finished()).param("id", id).update();
+        // 랭킹의 하드 최고점은 서버가 계산해 끝낸 게임에서만 갱신된다. 같은 게임이 다시 저장돼도 최댓값이라 안전하다.
+        if (state.finished()) scores.recordVerifiedHardScore(userId, state.score());
         return state.snapshot(id, System.currentTimeMillis());
     }
 }

@@ -11,7 +11,10 @@ public class ThemeAccountService {
     private final ThemeShopRepository themes;
     private final CoinWallet wallet;
 
-    public ThemeAccountService(ThemeShopRepository themes, CoinWallet wallet) {
+    private final ChristmasGiftService gifts;
+
+    public ThemeAccountService(ChristmasGiftService gifts, ThemeShopRepository themes, CoinWallet wallet) {
+        this.gifts = gifts;
         this.themes = themes;
         this.wallet = wallet;
     }
@@ -22,7 +25,9 @@ public class ThemeAccountService {
     }
 
     public ThemeAccount account(long userId, int coin) {
-        return new ThemeAccount(coin, themes.findOwnedThemeIds(userId), themes.equippedThemeId(userId));
+        var owned = themes.findOwnedThemeIds(userId);
+        boolean ready = !owned.contains(ChristmasGiftService.THEME) && gifts.eligible(userId);
+        return new ThemeAccount(coin, owned, themes.equippedThemeId(userId), ready);
     }
 
     @Transactional(readOnly = true)

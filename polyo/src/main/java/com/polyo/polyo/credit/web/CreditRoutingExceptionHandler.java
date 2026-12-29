@@ -33,6 +33,12 @@ public class CreditRoutingExceptionHandler {
   public ResponseEntity<?> handleRouting(Exception exception, HttpServletRequest request) {
     String path = request.getRequestURI().substring(request.getContextPath().length());
     if (!path.startsWith("/api/credit/v11/")) {
+      if (exception instanceof HttpRequestMethodNotSupportedException methodError) {
+        return fallback.handleMethodNotAllowed(methodError);
+      }
+      if (exception instanceof NoHandlerFoundException || exception instanceof NoResourceFoundException) {
+        return fallback.handleNotFound(exception);
+      }
       return fallback.handleUnexpected(exception);
     }
     if (exception instanceof HttpRequestMethodNotSupportedException methodError) {

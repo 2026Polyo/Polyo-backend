@@ -13,14 +13,23 @@ public class ThemeEquipmentService {
     private final ThemeShopRepository themes;
     private final ThemeAccountService accounts;
 
-    public ThemeEquipmentService(ThemeShopRepository themes, ThemeAccountService accounts) {
+    private final ChristmasGiftService gifts;
+
+    public ThemeEquipmentService(ChristmasGiftService gifts, ThemeShopRepository themes, ThemeAccountService accounts) {
+        this.gifts = gifts;
         this.themes = themes;
         this.accounts = accounts;
     }
 
     @Transactional
     public ThemeAccount equip(long userId, String themeId) {
-        if (!CLASSIC_THEME.equals(themeId) && !themes.owns(userId, themeId)) {
+        if (ChristmasGiftService.THEME.equals(themeId)) {
+            gifts.lockPlayer(userId);
+            if (!themes.owns(userId, themeId)) {
+                if (!gifts.eligible(userId)) throw new ApiException(ShopError.SHOP_THEME_NOT_OWNED);
+                themes.recordPurchase(userId, themeId, 0);
+            }
+        } else if (!CLASSIC_THEME.equals(themeId) && !themes.owns(userId, themeId)) {
             throw new ApiException(ShopError.SHOP_THEME_NOT_OWNED);
         }
         if (CLASSIC_THEME.equals(themeId)) themes.clearEquipment(userId);
