@@ -6,6 +6,7 @@ import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.common.api.ApiResponse;
 import com.polyo.polyo.common.error.CommonErrorCode;
 import tools.jackson.databind.json.JsonMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -28,9 +33,11 @@ public class SecurityConfig {
             HttpSecurity http,
             JsonMapper jsonMapper,
             JwtTokenProvider tokenProvider,
-            UserRepository userRepository
+            UserRepository userRepository,
+            @Value("${app.cors.allowed-origins:}") List<String> allowedOrigins
     ) throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
+        .cors(cors -> cors.configurationSource(corsConfiguration(allowedOrigins)))
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         // The game socket authenticates with its first message, not with an HTTP header.
         .authorizeHttpRequests(auth -> auth
@@ -53,6 +60,20 @@ public class SecurityConfig {
                 exceptions.authenticationEntryPoint(unauthenticated(jsonMapper)))
         .build();
 
+    }
+
+    private CorsConfigurationSource corsConfiguration(List<String> allowedOrigins) {
+        // 설정이 없으면 출처를 검사하지 않는다. 로컬 Vite 프록시 요청은 Origin이 달라서, 검사하면 403이 된다.
+        if (allowedOrigins.isEmpty()) {
+            return request -> null;
+        }
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOriginPatterns(allowedOrigins);
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+        return request -> configuration;
     }
 
     @Bean
