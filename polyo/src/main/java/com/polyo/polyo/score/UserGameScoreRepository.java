@@ -17,10 +17,11 @@ public interface UserGameScoreRepository extends JpaRepository<UserGameScore, Lo
     @Query("select score from UserGameScore score order by score.hardBestScore desc, score.userId asc")
     List<UserGameScore> findAllRankedByHardScore();
 
-    @Query(value = "select score from UserGameScore score join fetch score.user order by score.normalBestScore desc, score.userId asc", countQuery = "select count(score) from UserGameScore score")
+    // 가입할 때 0점 행이 만들어지므로, 0점은 그 모드를 아직 플레이하지 않은 것으로 보고 랭킹에서 뺀다.
+    @Query(value = "select score from UserGameScore score join fetch score.user where score.normalBestScore > 0 order by score.normalBestScore desc, score.userId asc", countQuery = "select count(score) from UserGameScore score where score.normalBestScore > 0")
     Page<UserGameScore> findRankedByNormalScore(Pageable pageable);
 
-    @Query(value = "select score from UserGameScore score join fetch score.user order by score.hardBestScore desc, score.userId asc", countQuery = "select count(score) from UserGameScore score")
+    @Query(value = "select score from UserGameScore score join fetch score.user where score.hardBestScore > 0 order by score.hardBestScore desc, score.userId asc", countQuery = "select count(score) from UserGameScore score where score.hardBestScore > 0")
     Page<UserGameScore> findRankedByHardScore(Pageable pageable);
 
     @Query("select count(s) from UserGameScore s where s.normalBestScore > :score or (s.normalBestScore = :score and s.userId < :id)")
