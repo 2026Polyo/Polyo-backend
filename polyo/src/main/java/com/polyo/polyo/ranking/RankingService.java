@@ -32,7 +32,7 @@ public class RankingService {
         }
         var pageable = PageRequest.of(page, size);
         Page<RankingEntry> entries = switch (rankingType) {
-            case TROPHY -> userRepository.findAllByOrderByTrophyDescIdAsc(pageable)
+            case TROPHY -> userRepository.findRankedByTrophy(pageable)
                     .map(user -> new RankingEntry(0, String.valueOf(user.getId()), user.getNickname(), user.getTrophy()));
             case NORMAL -> scoreRepository.findRankedByNormalScore(pageable)
                     .map(score -> new RankingEntry(0, String.valueOf(score.getUserId()), score.getUser().getNickname(), score.getNormalBestScore()));
@@ -47,12 +47,15 @@ public class RankingService {
         RankingEntry myRanking = null;
         if (userId != null) {
             if (rankingType == RankingType.TROPHY) {
-                myRanking = userRepository.findById(userId).map(user -> new RankingEntry(
+                myRanking = userRepository.findById(userId).filter(user -> user.getTrophy() > 0).map(user -> new RankingEntry(
                         Math.toIntExact(userRepository.countAhead(user.getTrophy(), userId) + 1),
                         String.valueOf(userId), user.getNickname(), user.getTrophy())).orElse(null);
             } else {
                 myRanking = scoreRepository.findByUserId(userId).map(score -> {
                     int value = rankingType == RankingType.NORMAL ? score.getNormalBestScore() : score.getHardBestScore();
+                    if (value == 0) {
+                        return null;
+                    }
                     long ahead = rankingType == RankingType.NORMAL ? scoreRepository.countAheadByNormalScore(value, userId)
                             : scoreRepository.countAheadByHardScore(value, userId);
                     return new RankingEntry(Math.toIntExact(ahead + 1), String.valueOf(userId), score.getUser().getNickname(), value);

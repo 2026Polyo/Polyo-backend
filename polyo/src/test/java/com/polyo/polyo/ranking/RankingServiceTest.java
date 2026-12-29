@@ -23,7 +23,7 @@ class RankingServiceTest {
         ReflectionTestUtils.setField(player, "id", 21L);
         ReflectionTestUtils.setField(player, "trophy", 50);
         var pageable = PageRequest.of(1, 20);
-        when(users.findAllByOrderByTrophyDescIdAsc(pageable)).thenReturn(new PageImpl<>(List.of(player), pageable, 21));
+        when(users.findRankedByTrophy(pageable)).thenReturn(new PageImpl<>(List.of(player), pageable, 21));
         User currentUser = User.create("me", "password", "me");
         ReflectionTestUtils.setField(currentUser, "trophy", 30);
         when(users.findById(30L)).thenReturn(Optional.of(currentUser));

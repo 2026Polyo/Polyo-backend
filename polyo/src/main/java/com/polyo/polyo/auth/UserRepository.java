@@ -18,7 +18,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findForDeckUpdate(long id);
     List<User> findAllByOrderByTrophyDescIdAsc();
-    Page<User> findAllByOrderByTrophyDescIdAsc(Pageable pageable);
+
+    /** 트로피를 한 번도 얻지 못한 사용자(0개)는 랭킹에서 뺀다. */
+    @Query("select u from User u where u.trophy > 0 order by u.trophy desc, u.id asc")
+    Page<User> findRankedByTrophy(Pageable pageable);
 
     @Query("select count(u) from User u where u.trophy > :score or (u.trophy = :score and u.id < :id)")
     long countAhead(int score, Long id);
