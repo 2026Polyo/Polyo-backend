@@ -1,5 +1,6 @@
 package com.polyo.polyo.profile;
 
+import com.polyo.polyo.auth.NicknamePolicy;
 import com.polyo.polyo.auth.User;
 import com.polyo.polyo.auth.UserRepository;
 import com.polyo.polyo.score.UserGameScore;
@@ -37,11 +38,18 @@ public class ProfileService {
             throw new ProfileException("FORBIDDEN", "본인 프로필만 수정할 수 있습니다.", 403);
         }
         User user = user(targetUserId);
-        if (userRepository.existsByNickname(request.nickname()) && !user.getNickname().equals(request.nickname())) {
-            throw new ProfileException("DUPLICATE_NICKNAME", "이미 사용 중인 닉네임입니다.", 409);
+        String nickname = request.nickname().strip();
+        // 프로필 저장은 닉네임을 항상 함께 보낸다. 규칙이 생기기 전의 닉네임이어도 다른 항목은 바꿀 수 있어야 한다.
+        if (!user.getNickname().equals(nickname)) {
+            NicknamePolicy.check(nickname).ifPresent(violation -> {
+                throw new ProfileException(violation.code(), violation.message(), 400);
+            });
+            if (userRepository.existsByNickname(nickname)) {
+                throw new ProfileException("DUPLICATE_NICKNAME", "이미 사용 중인 닉네임입니다.", 409);
+            }
         }
         try {
-            user.updateProfile(request.nickname().strip(), request.avatarBlockId().strip(),
+            user.updateProfile(nickname, request.avatarBlockId().strip(),
                     request.avatarBlockColor().strip(), request.avatarBackgroundColor().strip(),
                     request.equippedBaseBlocks(), request.equippedSpecialBlocks() == null
                             ? List.of() : request.equippedSpecialBlocks());
